@@ -23,6 +23,7 @@ Register for a free key at: https://www.eia.gov/opendata/register.php
 
 import os
 import sys
+import time
 from datetime import date, timedelta
 
 import pandas as pd
@@ -41,6 +42,9 @@ OUTPUT_PATH = "data/eia_storage.parquet"
 ROLLING_YEARS = 5
 BASELINE_YEARS = 5
 FETCH_BUFFER_DAYS = 14
+REQUEST_TIMEOUT_SECONDS = 30
+RETRY_DELAYS_SECONDS = (2, 4)
+RETRYABLE_STATUS_CODES = {500, 502, 503, 504}
 
 
 def fetch_eia_series(api_key: str, series_id: str, start: str, end: str) -> pd.DataFrame:
@@ -60,7 +64,7 @@ def fetch_eia_series(api_key: str, series_id: str, start: str, end: str) -> pd.D
         DataFrame with columns [date, value, series_id].
 
     Raises:
-        SystemExit: If the API returns a non-200 response or empty data.
+        SystemExit: If the request fails or returns no data.
     """
     url = f"{EIA_BASE_URL}/seriesid/{series_id}"
     params = {
@@ -75,15 +79,33 @@ def fetch_eia_series(api_key: str, series_id: str, start: str, end: str) -> pd.D
         "length": 5000,
     }
 
-    resp = requests.get(url, params=params, timeout=30)
+    max_attempts = len(RETRY_DELAYS_SECONDS) + 1
+    for attempt in range(max_attempts):
+        try:
+            resp = requests.get(url, params=params, timeout=REQUEST_TIMEOUT_SECONDS)
+        except requests.exceptions.Timeout:
+            failure = "request timed out"
+            retryable = True
+        except requests.exceptions.RequestException as exc:
+            # Do not log the exception's URL; it may contain the API key.
+            failure = f"request failed ({type(exc).__name__})"
+            retryable = False
+        else:
+            if resp.status_code == 200:
+                break
+            failure = f"API returned HTTP {resp.status_code}"
+            retryable = resp.status_code in RETRYABLE_STATUS_CODES
 
-    if resp.status_code != 200:
+        if not retryable or attempt == max_attempts - 1:
+            print(f"ERROR: EIA {failure} for {series_id}", file=sys.stderr)
+            sys.exit(1)
+
+        delay = RETRY_DELAYS_SECONDS[attempt]
         print(
-            f"ERROR: EIA API returned {resp.status_code} for {series_id}",
+            f"WARNING: EIA {failure} for {series_id}; retrying in {delay}s",
             file=sys.stderr,
         )
-        print(f"Response: {resp.text[:500]}", file=sys.stderr)
-        sys.exit(1)
+        time.sleep(delay)
 
     payload = resp.json()
     rows = payload.get("response", {}).get("data", [])
