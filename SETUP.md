@@ -118,9 +118,12 @@ the keyed endpoints.
 ## 6. GitHub Actions schedule
 
 The workflow in `.github/workflows/update_data.yml` runs automatically every
-day at **14:00 UTC**.  After each run it commits updated parquet files back to
-the repo (the commit message is `chore: update data [skip ci]` to avoid
-triggering another run).
+day at **16:30 UTC**, after the [standard Thursday EIA storage release][eia-schedule]
+in both standard and daylight time. The EIA fetch retries timeouts and temporary
+server errors up to twice. The workflow commits updated parquet files only if
+all fetchers succeed (commit message: `chore: update data [skip ci]`).
+
+[eia-schedule]: https://ir.eia.gov/ngs/schedule.html
 
 To trigger the workflow manually:
 
