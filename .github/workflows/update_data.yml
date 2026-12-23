@@ -2,8 +2,9 @@ name: Update Data
 
 on:
   schedule:
-    # Runs daily at 14:00 UTC (after EIA releases weekly reports on Thursdays)
-    - cron: "0 14 * * *"
+    # The standard Thursday EIA release is 10:30 a.m. Eastern.
+    # Run at 16:30 UTC (11:30 a.m. EST / 12:30 p.m. EDT).
+    - cron: "30 16 * * *"
   workflow_dispatch: # Allow manual triggers from the Actions tab
 
 jobs:
