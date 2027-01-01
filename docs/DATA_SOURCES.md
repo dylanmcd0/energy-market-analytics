@@ -109,7 +109,7 @@ The pipeline ingests four complementary datasets that collectively provide signa
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ GitHub Actions (Daily @ 14:00 UTC)                      │
+│ GitHub Actions (Daily @ 16:30 UTC)                      │
 │ Trigger: schedule or manual workflow_dispatch            │
 └─────────────────────┬───────────────────────────────────┘
                       │
